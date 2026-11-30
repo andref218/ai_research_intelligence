@@ -9,6 +9,7 @@ MARKET_RESEARCH_MODEL = "gpt-6-luna"
 TECHNOLOGY_RESEARCH_MODEL = "gpt-6-luna"
 COMPETITOR_RESEARCH_MODEL = "gpt-6-luna"
 VERIFICATION_ANALYSIS_MODEL = "gpt-6-luna"
+REPORT_WRITER_MODEL = "gpt-6-luna"
 
 
 class Settings(BaseSettings):

@@ -8,4 +8,6 @@ dependencies = [
     "fastapi",
     "uvicorn[standard]",
     "pydantic-settings",
+    "reportlab",
+    "python-pptx",
 ]

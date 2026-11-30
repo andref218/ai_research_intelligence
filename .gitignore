@@ -236,3 +236,6 @@ Thumbs.db
 
 # Test artifacts
 .pytest_cache/
+
+# Generated research reports
+reports/*
