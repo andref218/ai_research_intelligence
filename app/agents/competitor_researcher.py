@@ -64,6 +64,7 @@ competitor_research_agent = Agent(
 
     - Use a maximum of 2 tavily_search calls.
     - Use a maximum of 2 tavily_extract calls.
+    - Extract a maximum of 2 URLs per tavily_extract call.
     - Avoid repeating successful searches or extractions.
     - Do not retry failed calls repeatedly.
     - Focus on the most relevant sources.

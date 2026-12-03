@@ -6,8 +6,6 @@ from pathlib import Path
 import re
 from html import escape
 
-from agents import function_tool
-
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import (
@@ -122,7 +120,6 @@ def _generate_pdf(content: str, filename: str) -> str:
     return f"PDF successfully generated at {file_path}"
 
 
-@function_tool
 def generate_pdf(content: str, filename: str) -> str:
     """Generate a research report as a PDF file from Markdown content."""
 

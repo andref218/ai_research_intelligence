@@ -20,7 +20,7 @@ def create_tavily_mcp_server() -> MCPServerStreamableHttp:
             "headers": {
                 "Authorization": f"Bearer {settings.tavily_api_key}",
             },
-            "timeout": 30,
+            "timeout": 60,
         },
         cache_tools_list=True,
         tool_filter=create_static_tool_filter(
