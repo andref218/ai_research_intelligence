@@ -5,7 +5,6 @@ Provides a tool for generating executive PowerPoint presentations.
 
 from pathlib import Path
 
-from agents import function_tool
 from pptx import Presentation
 from pptx.util import Inches, Pt
 
@@ -95,7 +94,6 @@ def _generate_presentation(content: str, filename: str) -> str:
     return f"Presentation successfully generated at {file_path}"
 
 
-@function_tool
 def generate_presentation(content: str, filename: str) -> str:
     """Generate an executive PowerPoint presentation from a research report."""
 

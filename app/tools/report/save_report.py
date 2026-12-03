@@ -4,9 +4,6 @@ Provides a tool for saving research reports as Markdown files.
 
 from pathlib import Path
 
-from agents import function_tool
-
-
 REPORTS_DIR = Path("reports")
 
 
@@ -26,7 +23,6 @@ def _save_report(content: str, filename: str) -> str:
     return f"Report successfully saved to {file_path}"
 
 
-@function_tool
 def save_report(content: str, filename: str) -> str:
     """Save a research report as a Markdown file."""
 
