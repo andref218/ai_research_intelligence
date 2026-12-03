@@ -47,10 +47,17 @@ async def run_research(objective: str, requested_formats: list[str]):
         print("\n[1/5] Starting Research Planner Agent...", flush=True)
 
         # Generate the research plan based on the user's objective.
-        result = await Runner.run(
-            research_planner_agent,
-            objective
-        )
+        try:
+            result = await Runner.run(
+                research_planner_agent,
+                objective
+            )
+        except Exception as error:
+            print(
+                f"\n[ERROR] Research Planner Agent failed: {error}",
+                flush=True,
+            )
+            raise
 
         research_plan = result.final_output
 
@@ -67,24 +74,43 @@ async def run_research(objective: str, requested_formats: list[str]):
 
                 research_start_time = time.perf_counter()
 
-                market_result, technology_result, competitor_result = await asyncio.gather(
-                    Runner.run(
-                        market_research_agent,
-                        research_plan.market_research_task,
-                        max_turns=6,
-                    ),
-                    Runner.run(
-                        technology_research_agent,
-                        research_plan.technology_research_task,
-                        max_turns=8,
-                    ),
-                    Runner.run(
-                        competitor_research_agent,
-                        research_plan.competitor_research_task,
-                        max_turns=8,
-                    ),
-                )
-                
+                try:
+                    async with asyncio.TaskGroup() as task_group:
+                        market_task = task_group.create_task(
+                            Runner.run(
+                                market_research_agent,
+                                research_plan.market_research_task,
+                                max_turns=6,
+                            )
+                        )
+
+                        technology_task = task_group.create_task(
+                            Runner.run(
+                                technology_research_agent,
+                                research_plan.technology_research_task,
+                                max_turns=8,
+                            )
+                        )
+
+                        competitor_task = task_group.create_task(
+                            Runner.run(
+                                competitor_research_agent,
+                                research_plan.competitor_research_task,
+                                max_turns=8,
+                            )
+                        )
+
+                    market_result = market_task.result()
+                    technology_result = technology_task.result()
+                    competitor_result = competitor_task.result()
+
+                except Exception as error:
+                    print(
+                        f"\n[ERROR] Research agents execution failed: {error}",
+                        flush=True,
+                    )
+                    raise
+
                 research_duration = time.perf_counter() - research_start_time
 
                 print(
@@ -113,11 +139,18 @@ async def run_research(objective: str, requested_formats: list[str]):
 
             # Verification & Analysis Agent: verifies claims,
             # assesses sources and identifies research gaps.
-            verification_result = await Runner.run(
-                verification_analysis_agent,
-                verification_input,
-                max_turns=8,
-            )
+            try:
+                verification_result = await Runner.run(
+                    verification_analysis_agent,
+                    verification_input,
+                    max_turns=8,
+                )
+            except Exception as error:
+                print(
+                    f"\n[ERROR] Verification & Analysis Agent failed: {error}",
+                    flush=True,
+                )
+                raise
 
             # Capture token usage for all model calls made during the Verification & Analysis execution.
             verification_analysis_usage = verification_result.context_wrapper.usage
@@ -138,11 +171,18 @@ async def run_research(objective: str, requested_formats: list[str]):
         print("\n[4/5] Starting Report Writer Agent...", flush=True)
 
         # Generate the final structured research report.
-        report_result = await Runner.run(
-            report_writer_agent,
-            report_writer_input,
-            max_turns=4,
-        )
+        try:
+            report_result = await Runner.run(
+                report_writer_agent,
+                report_writer_input,
+                max_turns=4,
+            )
+        except Exception as error:
+            print(
+                f"\n[ERROR] Report Writer Agent failed: {error}",
+                flush=True,
+            )
+            raise
 
         # Capture token usage for all model calls made during the Report Writer execution.
         report_writer_usage = report_result.context_wrapper.usage
@@ -185,12 +225,17 @@ async def run_research(objective: str, requested_formats: list[str]):
             for agent_name, usage in agent_usages.items()
         }
 
-        print("\nResearch workflow completed successfully!", flush=True)
-
         # 6. Convert the structured report into Markdown.
-        markdown_content = format_report_as_markdown(
-            report_result.final_output
-        )
+        try:
+            markdown_content = format_report_as_markdown(
+                report_result.final_output
+            )
+        except Exception as error:
+            print(
+                f"\n[ERROR] Markdown formatting failed: {error}",
+                flush=True,
+            )
+            raise
 
         # 7. Generate a unique filename for this research execution.
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -203,19 +248,42 @@ async def run_research(objective: str, requested_formats: list[str]):
         generated_files = []
 
         if "markdown" in requested_formats:
-            generated_files.append(
-                save_report(markdown_content, filename)
-            )
+            try:
+                generated_files.append(
+                    save_report(markdown_content, filename)
+                )
+            except Exception as error:
+                print(
+                    f"\n[ERROR] Markdown report generation failed: {error}",
+                    flush=True,
+                )
+                raise
 
         if "pdf" in requested_formats:
-            generated_files.append(
-                generate_pdf(markdown_content, filename)
-            )
+            try:
+                generated_files.append(
+                    generate_pdf(markdown_content, filename)
+                )
+            except Exception as error:
+                print(
+                    f"\n[ERROR] PDF report generation failed: {error}",
+                    flush=True,
+                )
+                raise
 
         if "pptx" in requested_formats:
-            generated_files.append(
-                generate_presentation(markdown_content, filename)
-            )
+            try:
+                generated_files.append(
+                    generate_presentation(markdown_content, filename)
+                )
+            except Exception as error:
+                print(
+                    f"\n[ERROR] PowerPoint report generation failed: {error}",
+                    flush=True,
+                )
+                raise
+
+        print("\nResearch workflow completed successfully!", flush=True)
 
         # 8. Return the final report, generated files, and token usage summary.
         return {
