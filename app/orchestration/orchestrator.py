@@ -3,7 +3,10 @@ Orchestrates the complete AI Research Intelligence workflow.
 Coordinates research agents, verification, and report generation.
 """
 
+import asyncio
 import json
+import time
+
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -41,7 +44,7 @@ async def run_research(objective: str, requested_formats: list[str]):
     # 2. Start tracing and execute the research workflow.
     with trace("AI Research Intelligence - Research Workflow"):
 
-        print("\n[1/6] Starting Research Planner Agent...", flush=True)
+        print("\n[1/5] Starting Research Planner Agent...", flush=True)
 
         # Generate the research plan based on the user's objective.
         result = await Runner.run(
@@ -54,47 +57,45 @@ async def run_research(objective: str, requested_formats: list[str]):
         # Capture token usage for all model calls made during the Research Planner execution.
         research_planner_usage = result.context_wrapper.usage
 
-        # 3. Execute the specialized research agents.
+        # 3. Execute the specialized research agents concurrently.
         # Keep Tavily connected throughout research and verification.
+        # Hugging Face is only needed during Technology Research.
         async with tavily_mcp_server:
-
-            print("\n[2/6] Starting Market Research Agent...", flush=True)
-            
-            # Market Research Agent: investigates the market.
-            market_result = await Runner.run(
-                market_research_agent,
-                research_plan.market_research_task,
-                max_turns=4,
-            )
-
-            # Capture token usage for all model calls made during the Market Research execution.
-            market_research_usage = market_result.context_wrapper.usage
-
             async with huggingface_mcp_server:
 
-                print("\n[3/6] Starting Technology Research Agent...", flush=True)
+                print("\n[2/5] Starting Market, Technology and Competitor Research Agents concurrently...", flush=True)
 
-                # Technology Research Agent: investigates relevant technologies.
-                technology_result = await Runner.run(
-                    technology_research_agent,
-                    research_plan.technology_research_task,
-                    max_turns=8,
+                research_start_time = time.perf_counter()
+
+                market_result, technology_result, competitor_result = await asyncio.gather(
+                    Runner.run(
+                        market_research_agent,
+                        research_plan.market_research_task,
+                        max_turns=6,
+                    ),
+                    Runner.run(
+                        technology_research_agent,
+                        research_plan.technology_research_task,
+                        max_turns=8,
+                    ),
+                    Runner.run(
+                        competitor_research_agent,
+                        research_plan.competitor_research_task,
+                        max_turns=8,
+                    ),
+                )
+                
+                research_duration = time.perf_counter() - research_start_time
+
+                print(
+                    f"\nResearch agents completed in {research_duration:.2f} seconds.",
+                    flush=True,
                 )
 
-                # Capture token usage for all model calls made during the Technology Research execution.
+                # Capture token usage for each research agent.
+                market_research_usage = market_result.context_wrapper.usage
                 technology_research_usage = technology_result.context_wrapper.usage
-
-            print("\n[4/6] Starting Competitor Research Agent...", flush=True)
-
-            # Competitor Research Agent: investigates market competitors.
-            competitor_result = await Runner.run(
-                competitor_research_agent,
-                research_plan.competitor_research_task,
-                max_turns=8,
-            )
-
-            # Capture token usage for all model calls made during the Competitor Research execution.
-            competitor_research_usage = competitor_result.context_wrapper.usage
+                competitor_research_usage = competitor_result.context_wrapper.usage
 
             # 4. Aggregate the research findings into a JSON string for verification.
             verification_input = json.dumps(
@@ -108,7 +109,7 @@ async def run_research(objective: str, requested_formats: list[str]):
                 ensure_ascii=False,
             )
 
-            print("\n[5/6] Starting Verification & Analysis Agent...", flush=True)
+            print("\n[3/5] Starting Verification & Analysis Agent...", flush=True)
 
             # Verification & Analysis Agent: verifies claims,
             # assesses sources and identifies research gaps.
@@ -134,7 +135,7 @@ async def run_research(objective: str, requested_formats: list[str]):
             ensure_ascii=False,
         )
 
-        print("\n[6/6] Starting Report Writer Agent...", flush=True)
+        print("\n[4/5] Starting Report Writer Agent...", flush=True)
 
         # Generate the final structured research report.
         report_result = await Runner.run(
@@ -196,7 +197,7 @@ async def run_research(objective: str, requested_formats: list[str]):
         run_id = uuid4().hex[:8]
         filename = f"research_report_{timestamp}_{run_id}"
 
-        print("\nGenerating requested report formats...", flush=True)
+        print("\n[5/5] Generating requested report formats...", flush=True)
 
         # Generate only the report formats requested by the user.
         generated_files = []

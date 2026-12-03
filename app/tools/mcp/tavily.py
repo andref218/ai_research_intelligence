@@ -22,6 +22,7 @@ def create_tavily_mcp_server() -> MCPServerStreamableHttp:
             },
             "timeout": 60,
         },
+        client_session_timeout_seconds=60,
         cache_tools_list=True,
         tool_filter=create_static_tool_filter(
             allowed_tool_names=[
