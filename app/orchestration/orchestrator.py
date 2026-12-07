@@ -8,7 +8,6 @@ import json
 import time
 
 from datetime import datetime, timezone
-from uuid import uuid4
 
 from agents import Runner, trace
 
@@ -26,6 +25,8 @@ from app.tools.report.markdown_formatter import format_report_as_markdown
 from app.tools.report.save_report import save_report
 from app.tools.report.generate_pdf import generate_pdf
 from app.tools.report.generate_presentation import generate_presentation
+
+from app.tools.report.temporary_storage import create_run_directory
 
 
 async def run_research(objective: str, requested_formats: list[str]):
@@ -237,10 +238,11 @@ async def run_research(objective: str, requested_formats: list[str]):
             )
             raise
 
-        # 7. Generate a unique filename for this research execution.
+        # 7. Create a temporary directory for this research execution.
+        run_id, output_directory = create_run_directory()
+
         timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-        run_id = uuid4().hex[:8]
-        filename = f"research_report_{timestamp}_{run_id}"
+        filename = f"research_report_{timestamp}"
 
         print("\n[5/5] Generating requested report formats...", flush=True)
 
@@ -249,9 +251,18 @@ async def run_research(objective: str, requested_formats: list[str]):
 
         if "markdown" in requested_formats:
             try:
-                generated_files.append(
-                    save_report(markdown_content, filename)
+                file_path = save_report(
+                    markdown_content,
+                    filename,
+                    output_directory,
                 )
+
+                generated_files.append({
+                    "format": "markdown",
+                    "filename": file_path.name,
+                    "download_url": f"/research/download/{run_id}/markdown",
+                })
+
             except Exception as error:
                 print(
                     f"\n[ERROR] Markdown report generation failed: {error}",
@@ -261,9 +272,18 @@ async def run_research(objective: str, requested_formats: list[str]):
 
         if "pdf" in requested_formats:
             try:
-                generated_files.append(
-                    generate_pdf(markdown_content, filename)
+                file_path = generate_pdf(
+                    markdown_content,
+                    filename,
+                    output_directory,
                 )
+
+                generated_files.append({
+                    "format": "pdf",
+                    "filename": file_path.name,
+                    "download_url": f"/research/download/{run_id}/pdf",
+                })
+
             except Exception as error:
                 print(
                     f"\n[ERROR] PDF report generation failed: {error}",
@@ -273,9 +293,18 @@ async def run_research(objective: str, requested_formats: list[str]):
 
         if "pptx" in requested_formats:
             try:
-                generated_files.append(
-                    generate_presentation(markdown_content, filename)
+                file_path = generate_presentation(
+                    markdown_content,
+                    filename,
+                    output_directory,
                 )
+
+                generated_files.append({
+                    "format": "pptx",
+                    "filename": file_path.name,
+                    "download_url": f"/research/download/{run_id}/pptx",
+                })
+
             except Exception as error:
                 print(
                     f"\n[ERROR] PowerPoint report generation failed: {error}",

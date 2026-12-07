@@ -14,7 +14,12 @@ class ResearchRequest(BaseModel):
         default_factory=lambda: ["markdown"],
         description="The requested report formats.",
 )
+    
+class GeneratedFile(BaseModel):
+    format: Literal["markdown", "pdf", "pptx"]
+    filename: str
+    download_url: str
 
 class ResearchResponse(BaseModel):
     research_report: dict[str, Any]
-    generated_files: list[str]
+    generated_files: list[GeneratedFile]

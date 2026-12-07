@@ -1,3 +1,4 @@
+
 """
 Provides a tool for generating research reports as PDF files.
 """
@@ -32,7 +33,11 @@ def _format_inline(text: str) -> str:
     return "".join(formatted_parts)
 
 
-def _generate_pdf(content: str, filename: str) -> str:
+def _generate_pdf(
+    content: str,
+    filename: str,
+    output_directory: Path,
+) -> Path:
     """Generate a PDF report from Markdown content."""
 
     safe_filename = Path(filename).name
@@ -40,10 +45,9 @@ def _generate_pdf(content: str, filename: str) -> str:
     if not safe_filename.endswith(".pdf"):
         safe_filename += ".pdf"
 
-    reports_dir = Path("reports")
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    output_directory.mkdir(parents=True, exist_ok=True)
 
-    file_path = reports_dir / safe_filename
+    file_path = output_directory / safe_filename
 
     document = SimpleDocTemplate(
         str(file_path),
@@ -117,10 +121,14 @@ def _generate_pdf(content: str, filename: str) -> str:
 
     document.build(story)
 
-    return f"PDF successfully generated at {file_path}"
+    return file_path
 
 
-def generate_pdf(content: str, filename: str) -> str:
+def generate_pdf(
+    content: str,
+    filename: str,
+    output_directory: Path,
+) -> Path:
     """Generate a research report as a PDF file from Markdown content."""
 
-    return _generate_pdf(content, filename)
+    return _generate_pdf(content, filename, output_directory)
