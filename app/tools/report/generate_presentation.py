@@ -9,7 +9,11 @@ from pptx import Presentation
 from pptx.util import Inches, Pt
 
 
-def _generate_presentation(content: str, filename: str) -> str:
+def _generate_presentation(
+    content: str,
+    filename: str,
+    output_directory: Path,
+) -> Path:
     """Generate an executive PowerPoint presentation from Markdown."""
 
     safe_filename = Path(filename).name
@@ -17,10 +21,9 @@ def _generate_presentation(content: str, filename: str) -> str:
     if not safe_filename.endswith(".pptx"):
         safe_filename += ".pptx"
 
-    reports_dir = Path("reports")
-    reports_dir.mkdir(parents=True, exist_ok=True)
+    output_directory.mkdir(parents=True, exist_ok=True)
 
-    file_path = reports_dir / safe_filename
+    file_path = output_directory / safe_filename
 
     sections = {}
     current_section = None
@@ -91,10 +94,14 @@ def _generate_presentation(content: str, filename: str) -> str:
 
     presentation.save(file_path)
 
-    return f"Presentation successfully generated at {file_path}"
+    return file_path
 
 
-def generate_presentation(content: str, filename: str) -> str:
+def generate_presentation(
+    content: str,
+    filename: str,
+    output_directory: Path,
+) -> Path:
     """Generate an executive PowerPoint presentation from a research report."""
 
-    return _generate_presentation(content, filename)
+    return _generate_presentation(content, filename, output_directory)

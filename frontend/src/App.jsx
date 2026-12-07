@@ -13,6 +13,8 @@ import {
   Sparkles,
 } from "lucide-react";
 
+import { executeResearch } from "./services/research";
+
 const agents = [
   {
     name: "Research Planner",
@@ -110,19 +112,12 @@ export default function App() {
   const [completedAgents, setCompletedAgents] = useState(0);
   const [reportVisible, setReportVisible] = useState(false);
 
+  const [isLoading, setIsLoading] = useState(false);
+  const [researchResult, setResearchResult] = useState(null);
+  const [error, setError] = useState(null);
+
   const isCompleted = completedAgents === agents.length;
-  const isRunning = researchStarted && !isCompleted;
-
-  // Simulate agent execution
-  useEffect(() => {
-    if (!isRunning) return;
-
-    const timer = setTimeout(() => {
-      setCompletedAgents((current) => Math.min(current + 1, agents.length));
-    }, 1800);
-
-    return () => clearTimeout(timer);
-  }, [isRunning, completedAgents]);
+  const isRunning = isLoading;
 
   // Switch to the results view after all agents complete
   useEffect(() => {
@@ -150,6 +145,8 @@ export default function App() {
     setResearchStarted(false);
     setCompletedAgents(0);
     setReportVisible(false);
+    setResearchResult(null);
+    setError(null);
 
     window.scrollTo({
       top: 0,
@@ -167,24 +164,35 @@ export default function App() {
   };
 
   // Start research
-  const startResearch = () => {
+  async function startResearch() {
     if (objective.trim().length < 10 || selectedFormats.length === 0) {
       return;
     }
 
-    if (isRunning) return;
-
+    setError(null);
+    setResearchResult(null);
     setResearchStarted(true);
     setCompletedAgents(0);
     setReportVisible(false);
+    setIsLoading(true);
 
-    setTimeout(() => {
-      document.getElementById("agent-execution")?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    }, 100);
-  };
+    try {
+      const result = await executeResearch(objective, selectedFormats);
+
+      setResearchResult(result);
+      setCompletedAgents(agents.length);
+      setReportVisible(true);
+    } catch (err) {
+      console.error("Research execution failed:", err);
+
+      setError(
+        "An unexpected error occurred while processing your research. Please try again.",
+      );
+      setResearchStarted(false);
+    } finally {
+      setIsLoading(false);
+    }
+  }
 
   // Use example prompt
   const useExample = (prompt) => {
@@ -201,17 +209,6 @@ export default function App() {
     }
 
     return "waiting";
-  };
-
-  // Get document filename
-  const getFileName = (format) => {
-    const names = {
-      markdown: "research_report.md",
-      pdf: "research_report.pdf",
-      pptx: "research_presentation.pptx",
-    };
-
-    return names[format];
   };
 
   return (
@@ -259,10 +256,8 @@ export default function App() {
               </div>
 
               <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-slate-400">
-                Empower business decisions with AI-driven research. Six
-                specialised agents collaborate to investigate markets,
-                technologies and competitors, verify findings and deliver
-                comprehensive research reports.
+                AI-powered research to help businesses make smarter decisions
+                through specialised agents and actionable insights.
               </p>
 
               {/* Research form */}
@@ -343,6 +338,11 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              {error && (
+                <div role="alert" className="mt-4 text-sm text-red-400">
+                  {error}
+                </div>
+              )}
 
               {/* Example prompts */}
               {!isRunning && (
@@ -519,14 +519,14 @@ export default function App() {
               </div>
 
               <div className="space-y-3">
-                {selectedFormats.map((format) => {
+                {researchResult?.generated_files?.map((file) => {
                   const option = formatOptions.find(
-                    (item) => item.id === format,
+                    (item) => item.id === file.format,
                   );
 
                   return (
                     <div
-                      key={format}
+                      key={file.format}
                       className="flex items-center justify-between gap-4 rounded-xl border border-white/[0.09] bg-[#0D1626]/80 p-4"
                     >
                       <div className="flex min-w-0 items-center gap-3">
@@ -536,33 +536,27 @@ export default function App() {
 
                         <div className="min-w-0">
                           <p className="truncate text-sm font-semibold text-slate-200">
-                            {getFileName(format)}
+                            {file.filename}
                           </p>
 
                           <p className="mt-1 text-xs text-slate-500">
-                            {option.label} document
+                            {option?.label ?? file.format} document
                           </p>
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        disabled
-                        title="Downloads will be enabled when the API is integrated"
-                        className="flex shrink-0 items-center gap-2 rounded-lg border border-white/[0.08] px-3 py-2 text-xs text-slate-500 cursor-not-allowed disabled:opacity-60"
+                      <a
+                        href={`${import.meta.env.VITE_API_URL}${file.download_url}`}
+                        download={file.filename}
+                        className="flex shrink-0 items-center gap-2 rounded-lg border border-white/[0.08] px-3 py-2 text-xs text-slate-300 transition hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-blue-300"
                       >
                         <Download size={14} />
                         Download
-                      </button>
+                      </a>
                     </div>
                   );
                 })}
               </div>
-
-              <p className="mt-5 text-xs leading-5 text-slate-600">
-                Document generation and downloads will be connected to the
-                backend API in the next phase.
-              </p>
             </div>
 
             {/* Start another research */}
