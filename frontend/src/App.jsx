@@ -398,7 +398,7 @@ export default function App() {
               {/* Example prompts */}
               {!isRunning && (
                 <div className="mt-7">
-                  <p className="mb-3 text-xs text-slate-500">Try an example</p>
+                  <p className="mb-3 text-xs text-slate-500">Try an example:</p>
 
                   <div className="flex flex-wrap justify-center gap-2">
                     {examplePrompts.map((prompt) => (
