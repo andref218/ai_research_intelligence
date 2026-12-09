@@ -57,6 +57,21 @@ All six agents are currently configured to use the same LLM, `gpt-6-luna`. Their
 5. The final report is generated in the formats requested by the user.
 6. The generated documents are made available for download.
 
+## Tracing and Observability
+
+The platform uses the built-in tracing capabilities of the **OpenAI Agents SDK** to monitor and inspect agent executions.
+
+Tracing provides visibility into:
+
+- Agent execution and model interactions.
+- Tool calls and their recorded inputs and outputs.
+- Execution timing and status.
+- Individual steps within agent workflows.
+
+This enables debugging, execution analysis, and better visibility into how agents interact with external tools and complete their tasks.
+
+![OpenAI Agents SDK Tracing](screenshots/agent_tracing_agents_sdk.png)
+
 ## Technology Stack
 
 | Category                  | Technologies                             |
