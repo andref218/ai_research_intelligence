@@ -6,6 +6,12 @@ import re
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
+import asyncio
+import json
+
+from contextlib import suppress
+from fastapi.responses import StreamingResponse
+
 from app.api.schemas.research import ResearchRequest, ResearchResponse
 from app.services.research_service import execute_research
 from app.tools.report.temporary_storage import (
@@ -38,6 +44,74 @@ async def create_research(request: ResearchRequest):
             detail="An internal error occurred while executing the research.",
         )
 
+@router.post("/research/stream")
+async def create_research_stream(request: ResearchRequest):
+    """Execute a research workflow and stream progress events."""
+
+    event_queue = asyncio.Queue()
+
+    async def execute_workflow():
+        try:
+            result = await execute_research(
+                objective=request.objective,
+                requested_formats=request.requested_formats,
+                event_queue=event_queue,
+            )
+
+            await event_queue.put({
+                "event": "research_completed",
+                "data": result,
+            })
+
+        except Exception:
+            await event_queue.put({
+                "event": "research_failed",
+                "data": {
+                    "message": (
+                        "An internal error occurred while executing the research."
+                    ),
+                },
+            })
+
+    async def event_stream():
+        workflow_task = asyncio.create_task(execute_workflow())
+
+        try:
+            while True:
+                event = await event_queue.get()
+
+                event_name = event["event"]
+                event_data = json.dumps(
+                    event["data"],
+                    ensure_ascii=False,
+                )
+
+                yield (
+                    f"event: {event_name}\n"
+                    f"data: {event_data}\n\n"
+                )
+
+                if event_name in {
+                    "research_completed",
+                    "research_failed",
+                }:
+                    break
+
+        finally:
+            if not workflow_task.done():
+                workflow_task.cancel()
+
+                with suppress(asyncio.CancelledError):
+                    await workflow_task
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 @router.get("/research/download/{run_id}/{file_format}")
 async def download_research_file(run_id: str, file_format: str):

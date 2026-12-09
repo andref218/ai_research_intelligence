@@ -9,6 +9,8 @@ import time
 
 from datetime import datetime, timezone
 
+from typing import Any
+
 from agents import Runner, trace
 
 from app.agents.research_planner import research_planner_agent
@@ -29,7 +31,76 @@ from app.tools.report.generate_presentation import generate_presentation
 from app.tools.report.temporary_storage import create_run_directory
 
 
-async def run_research(objective: str, requested_formats: list[str]):
+async def run_agent_with_events(
+    agent_name: str,
+    agent: Any,
+    agent_input: str,
+    event_queue: asyncio.Queue | None = None,
+    max_turns: int | None = None,
+):
+    """Execute an agent and emit lifecycle events."""
+
+    if event_queue is not None:
+        event_queue.put_nowait({
+            "event": "agent_started",
+            "data": {
+                "agent": agent_name,
+                "status": "running",
+            },
+        })
+
+    try:
+        if max_turns is None:
+            result = await Runner.run(
+                agent,
+                agent_input,
+            )
+        else:
+            result = await Runner.run(
+                agent,
+                agent_input,
+                max_turns=max_turns,
+            )
+    except asyncio.CancelledError:
+        if event_queue is not None:
+            event_queue.put_nowait({
+                "event": "agent_cancelled",
+                "data": {
+                    "agent": agent_name,
+                    "status": "cancelled",
+                },
+            })
+
+        raise
+
+    except Exception:
+        if event_queue is not None:
+            event_queue.put_nowait({
+                "event": "agent_failed",
+                "data": {
+                    "agent": agent_name,
+                    "status": "failed",
+                },
+            })
+
+        raise
+
+    if event_queue is not None:
+        event_queue.put_nowait({
+            "event": "agent_completed",
+            "data": {
+                "agent": agent_name,
+                "status": "completed",
+            },
+        })
+
+    return result
+
+async def run_research(
+    objective: str,
+    requested_formats: list[str],
+    event_queue: asyncio.Queue | None = None,
+):
     """Execute the research workflow."""
 
     # 1. Validate the requested report formats.
@@ -49,9 +120,11 @@ async def run_research(objective: str, requested_formats: list[str]):
 
         # Generate the research plan based on the user's objective.
         try:
-            result = await Runner.run(
-                research_planner_agent,
-                objective
+            result = await run_agent_with_events(
+                agent_name="Research Planner",
+                agent=research_planner_agent,
+                agent_input=objective,
+                event_queue=event_queue,
             )
         except Exception as error:
             print(
@@ -78,25 +151,31 @@ async def run_research(objective: str, requested_formats: list[str]):
                 try:
                     async with asyncio.TaskGroup() as task_group:
                         market_task = task_group.create_task(
-                            Runner.run(
-                                market_research_agent,
-                                research_plan.market_research_task,
+                            run_agent_with_events(
+                                agent_name="Market Research",
+                                agent=market_research_agent,
+                                agent_input=research_plan.market_research_task,
+                                event_queue=event_queue,
                                 max_turns=6,
                             )
                         )
 
                         technology_task = task_group.create_task(
-                            Runner.run(
-                                technology_research_agent,
-                                research_plan.technology_research_task,
+                            run_agent_with_events(
+                                agent_name="Technology Research",
+                                agent=technology_research_agent,
+                                agent_input=research_plan.technology_research_task,
+                                event_queue=event_queue,
                                 max_turns=8,
                             )
                         )
 
                         competitor_task = task_group.create_task(
-                            Runner.run(
-                                competitor_research_agent,
-                                research_plan.competitor_research_task,
+                            run_agent_with_events(
+                                agent_name="Competitor Research",
+                                agent=competitor_research_agent,
+                                agent_input=research_plan.competitor_research_task,
+                                event_queue=event_queue,
                                 max_turns=8,
                             )
                         )
@@ -141,11 +220,13 @@ async def run_research(objective: str, requested_formats: list[str]):
             # Verification & Analysis Agent: verifies claims,
             # assesses sources and identifies research gaps.
             try:
-                verification_result = await Runner.run(
-                    verification_analysis_agent,
-                    verification_input,
+                verification_result = await run_agent_with_events(
+                    agent_name="Verification & Analysis",
+                    agent=verification_analysis_agent,
+                    agent_input=verification_input,
+                    event_queue=event_queue,
                     max_turns=8,
-                )
+            )
             except Exception as error:
                 print(
                     f"\n[ERROR] Verification & Analysis Agent failed: {error}",
@@ -173,9 +254,11 @@ async def run_research(objective: str, requested_formats: list[str]):
 
         # Generate the final structured research report.
         try:
-            report_result = await Runner.run(
-                report_writer_agent,
-                report_writer_input,
+            report_result = await run_agent_with_events(
+                agent_name="Report Writer",
+                agent=report_writer_agent,
+                agent_input=report_writer_input,
+                event_queue=event_queue,
                 max_turns=4,
             )
         except Exception as error:
