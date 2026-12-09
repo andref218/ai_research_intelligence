@@ -11,6 +11,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  XCircle,
 } from "lucide-react";
 
 import { executeResearch } from "./services/research";
@@ -73,6 +74,24 @@ function AgentStatus({ status }) {
     );
   }
 
+  if (status === "failed") {
+    return (
+      <div className="flex items-center gap-2 text-sm text-red-400">
+        <XCircle size={15} />
+        Failed
+      </div>
+    );
+  }
+
+  if (status === "cancelled") {
+    return (
+      <div className="flex items-center gap-2 text-sm text-slate-500">
+        <Circle size={13} />
+        Cancelled
+      </div>
+    );
+  }
+
   return (
     <div className="flex items-center gap-2 text-sm text-slate-500">
       <Circle size={13} />
@@ -98,6 +117,14 @@ function AgentIcon({ status }) {
     );
   }
 
+  if (status === "failed") {
+    return (
+      <div className="flex h-9 w-9 items-center justify-center rounded-full border border-red-500/30 bg-red-500/10 text-red-400">
+        <XCircle size={17} />
+      </div>
+    );
+  }
+
   return (
     <div className="flex h-9 w-9 items-center justify-center rounded-full border border-blue-500/20 bg-blue-500/5">
       <Circle size={15} className="text-blue-400/70" />
@@ -109,22 +136,21 @@ export default function App() {
   const [objective, setObjective] = useState("");
   const [selectedFormats, setSelectedFormats] = useState(["markdown", "pdf"]);
   const [researchStarted, setResearchStarted] = useState(false);
-  const [completedAgents, setCompletedAgents] = useState(0);
+  const [agentStatuses, setAgentStatuses] = useState(() =>
+    Object.fromEntries(agents.map((agent) => [agent.name, "waiting"])),
+  );
   const [reportVisible, setReportVisible] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [researchResult, setResearchResult] = useState(null);
   const [error, setError] = useState(null);
 
+  const completedAgents = Object.values(agentStatuses).filter(
+    (status) => status === "completed",
+  ).length;
+
   const isCompleted = completedAgents === agents.length;
   const isRunning = isLoading;
-
-  // Switch to the results view after all agents complete
-  useEffect(() => {
-    if (isCompleted && researchStarted) {
-      setReportVisible(true);
-    }
-  }, [isCompleted, researchStarted]);
 
   // Scroll to the top after the results view has rendered
   useEffect(() => {
@@ -138,12 +164,26 @@ export default function App() {
     });
   }, [reportVisible]);
 
+  // Scroll to agent execution when research starts
+  useEffect(() => {
+    if (!researchStarted) return;
+
+    requestAnimationFrame(() => {
+      document.getElementById("agent-execution")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    });
+  }, [researchStarted]);
+
   // Return to the initial research view
   const handleGoHome = () => {
     setObjective("");
     setSelectedFormats(["markdown", "pdf"]);
     setResearchStarted(false);
-    setCompletedAgents(0);
+    setAgentStatuses(
+      Object.fromEntries(agents.map((agent) => [agent.name, "waiting"])),
+    );
     setReportVisible(false);
     setResearchResult(null);
     setError(null);
@@ -172,15 +212,39 @@ export default function App() {
     setError(null);
     setResearchResult(null);
     setResearchStarted(true);
-    setCompletedAgents(0);
+    setAgentStatuses(
+      Object.fromEntries(agents.map((agent) => [agent.name, "waiting"])),
+    );
     setReportVisible(false);
     setIsLoading(true);
 
     try {
-      const result = await executeResearch(objective, selectedFormats);
+      const result = await executeResearch(
+        objective,
+        selectedFormats,
+        (event) => {
+          if (
+            event.event !== "agent_started" &&
+            event.event !== "agent_completed" &&
+            event.event !== "agent_failed" &&
+            event.event !== "agent_cancelled"
+          ) {
+            return;
+          }
+
+          const agentName =
+            event.data.agent === "Competitor Research"
+              ? "Competition Research"
+              : event.data.agent;
+
+          setAgentStatuses((current) => ({
+            ...current,
+            [agentName]: event.data.status,
+          }));
+        },
+      );
 
       setResearchResult(result);
-      setCompletedAgents(agents.length);
       setReportVisible(true);
     } catch (err) {
       console.error("Research execution failed:", err);
@@ -202,13 +266,7 @@ export default function App() {
 
   // Get agent status
   const getAgentStatus = (index) => {
-    if (index < completedAgents) return "completed";
-
-    if (index === completedAgents && isRunning) {
-      return "running";
-    }
-
-    return "waiting";
+    return agentStatuses[agents[index].name] ?? "waiting";
   };
 
   return (
@@ -247,13 +305,6 @@ export default function App() {
                 Transform research into <br />{" "}
                 <span className="text-blue-400">intelligence.</span>{" "}
               </h1>
-              <div
-                className="mb-5 mt-5 flex items-center justify-center gap-2 text-xs font-semibold 
-              uppercase tracking-[0.16em] text-blue-400"
-              >
-                <Sparkles size={14} />
-                AI-powered research
-              </div>
 
               <p className="mx-auto mt-5 max-w-xl text-base leading-7 text-slate-400">
                 AI-powered research to help businesses make smarter decisions
