@@ -87,7 +87,7 @@ This enables debugging, execution analysis, and better visibility into how agent
 
 ## Project Structure
 
-```text
+````text
 ai_research_intelligence/
 ├── app/
 │   ├── agents/                 # Six specialized AI agents
@@ -109,16 +109,17 @@ ai_research_intelligence/
 │   └── src/
 │       ├── components/         # Reusable UI components
 │       ├── lib/
-│       ├── services/           # Research API Service and SSE Integration
+│       ├── services/           # Research API and SSE integration
 │       └── App.jsx             # Main application
 ├── screenshots/                # Project architecture and application visuals
-├── reports/                    # Temporary storage for generated reports
+├── scripts/
+│   ├── agents/                 # Standalone scripts for running individual agents
+│   ├── integrations/           # Manual MCP integration test scripts
+│   └── orchestration/          # Standalone orchestrator execution script
 ├── tests/                      # API and report-generation tests
-├── run_*.py                    # Standalone scripts for running individual agents
-├── test_*_mcp.py               # MCP integration test scripts
+├── reports/                    # Temporary storage for generated reports
 ├── pyproject.toml              # Python project configuration and dependencies
 └── README.md
-```
 
 ## Directory Overview
 
@@ -165,7 +166,7 @@ Before running the project locally, make sure you have the following installed:
 git clone https://github.com/andref218/ai_research_intelligence.git
 
 cd ai_research_intelligence
-```
+````
 
 ### Backend Setup
 
